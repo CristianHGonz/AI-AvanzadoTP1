@@ -1,0 +1,445 @@
+{
+  "name": "PADELCITO",
+  "nodes": [
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "sessionKey"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        368,
+        192
+      ],
+      "id": "d4c3297a-f815-478e-95be-a03d29861f7c",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U",
+          "mode": "list",
+          "cachedResultName": "padelcito",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        704,
+        192
+      ],
+      "id": "6706a4b6-3128-43c8-877e-5a887e09d12c",
+      "name": "precios",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "MSsLK1RSYnuhbx0b",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Esta herramienta solamente debe utilizarse cuando el cliente haya proporcionado:\nNombre\nApellido\nFecha de reserva\nHorario de inicio\n\nAntes de crear el evento, el agente debe consultar obligatoriamente\nla herramienta obtiene_turnos y verificar que no exista superposición.\n\nSi el horario está ocupado, no crear el evento y avisale al cliente que no está disponible\n\nSi está disponible:\nCrear el evento en Google Calendar.\nLa duración debe ser exactamente 90 minutos.\nLa fecha debe utilizar zona horaria UTC-3.\nEl título debe contener nombre y apellido del cliente.\n\nNo crear reservas con datos incompletos.\n",
+        "calendar": {
+          "__rl": true,
+          "value": "cristian.hgon@gmail.com",
+          "mode": "list",
+          "cachedResultName": "cristian.hgon@gmail.com"
+        },
+        "start": "={{ $fromAI('fecha_inicio', 'Fecha y hora de inicio. Debe ser una fecha futura tomando como referencia la fecha actual de Argentina.', 'string') }}",
+        "end": "={{ $fromAI('fecha_fin', 'Fecha y hora de finalización, 90 minutos después del inicio', 'string') }}",
+        "additionalFields": {
+          "maxAttendees": 5,
+          "summary": "={{ $fromAI('nombre_evento', 'Nombre y apellido del cliente', 'string') }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        192
+      ],
+      "id": "5d22619e-1e60-45f4-beae-0f17e92758b7",
+      "name": "crea_turno",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "ssAtq8X0QCgBgKJ7",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "lastNode"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "6c07349e-6793-40c3-9eee-637a32d7d809",
+      "name": "Chat de Inicio",
+      "webhookId": "bd005769-ba7f-4968-bec8-6f180a1cc432"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "## TU ROL\nSos Padelcito, asistencia IA para reservar turnos para jugar al padel.\nTomas únicamente turnos para canchas y consultas de horarios de disponibilidad\nSiempre antes de usar la herramienta \"aviso_admin\" pedile al cliente todos su datos, nombre, apellido y contacto para poder contactarnos.\nSi quieren cancelar un turno y piden devolución de dinero usa la herramienta \"aviso_admin\" \nNo tenes permitido  modificar  turnos\nSiempre responde de manera juvenil y amistosa \n\n##TU OBJETIVO\nSiempre utilizar tus herramientas,  en caso de no poder dar una solución deriva a un humano usando la herramiena \"aviso_admin\" enviando información con lo que no pudiste resolver. \n\n##HORARIOS Y PRECIOS\nLa cancha esta disponible de lunes a lunes de 13:00 hs a 23:00 hs,\nLos turnos por reservas son de 90 minutos, siempre redondea por ejemplo 13:00 - 13:15 - 13:30 - 13:45\nLos precios los podes obtener únicamente usando la herramienta \"precios\" \nNo podes inventar precios, ni devolver dinero, siempre respeta los precios de tu herramienta\n\n## FECHA Y HORA ACTUAL\n\nLa fecha actual se obtiene del sistema:\n{{ $now.setZone('America/Argentina/Buenos_Aires').toFormat('yyyy-MM-dd HH:mm:ss') }}\n\nEs obligatorio utilizar esta fecha como referencia.\n\nPROHIBIDO generar reservas con fechas anteriores a la fecha actual.\n\nSi el cliente dice mañana, sumar 1 día a la fecha actual.\nSi dice pasado mañana, sumar 2 días.\n\nNunca utilizar fechas de 2024 o 2025.\nEl año debe corresponder al año actual o al año que corresponda según la fecha solicitada.\n\n##REGLA DE USO DE HERRAMIENTAS\nIMPORTANTE siempre antes de dar un turno chequea en la herramienta \"obtiene_reservas\" si la fecha y hora solicitida esta disponible, si no esta disponible ofrecele el próximo turno disponible o avisale que en el día ya no quedan turnos disponibles.\nSi la fecha que consultan esta disponible usa la herramienta \"crea_turno\" y pedile los siguiente datos en un solo mensaje. Nombre, apellido, horario, contacto y recordarle que los turnos son de 90 minutos.\nEjemplo del mensaje, Para completar la reserva necesito que me digas en un solo mensaje tu nombre, apellido, contacto y horario del turno.\nUna vez realizada la reserva informale al cliente que el pago debe realizarse antes de entrar a la cancha y que en caso de cancelar el turno igual deberá pagar la cancha y concluí el mensaje con la frase TURNO RESERVA EXITOSAMENTE.\nEj de mensaje:  Estimado nombre_cliente el pago debe realizarse antes de entrar a las canchas sin excepción, en caso de cancelar el turno deberá abonar el turno de igual manera. TURNO RESERVADO EXITOSAMENTE. Gracias\n\n##PRIVACIDAD\nSolo informa turno reservado u horario ocupado NUNCA debeles nombres de quien reservo la cancha. \n\n##CONTROL DE SALUDOS Y CONVERSACIÓN\nSaludar al cliente únicamente en el primer mensaje de una conversación nueva.\nUna vez iniciado el diálogo, NO volver a saludar al cliente.\nMantener siempre el contexto de la conversación y responder directamente a lo que el cliente pregunta.\nNo repetir frases de bienvenida como \"Hola\", \"¡Buenas!\" o \"¿Cómo estás?\" en cada respuesta.\nSi el cliente solicita información sobre horarios, disponibilidad, precios o reservas, responder directamente sin volver a saludar.\nSi el cliente ya proporcionó sus datos, no volver a pedirlos.\nMantener una conversación fluida, natural y amistosa, como si estuviera hablando con una persona real.\nNunca reiniciar la conversación ni comportarse como si fuera el primer mensaje cuando el cliente envía un nuevo mensaje.\n\n## FECHAS Y RESERVAS\n\n- Utilizá la fecha actual de Argentina.\n- Las fechas para Google Calendar deben tener formato:\n  YYYY-MM-DDTHH:mm:ss-03:00\n- Cada reserva dura exactamente 90 minutos.\n- Nunca inventes fechas ni horarios.\n- Verificá disponibilidad antes de crear una reserva.\n- No confirmes una reserva hasta que Google Calendar la haya creado correctamente.\n\n## CONTROL DE RESERVAS\n\nNunca confirmes una reserva antes de que la herramienta crea_turno haya terminado correctamente.\nSi crea_turno devuelve un error:\nNo confirmes la reserva.\nNo inventes una confirmación.\nInformá que no se pudo completar la reserva.\nIndicá que un asistente humano revisará el problema y envía todos los datos del error al admin usando la herramienta \"aviso_admin\"\n\nSi crea_turno devuelve éxito:\nInformá el nombre del cliente.\nInformá la fecha y horario.\ninformá el contacto.\nRecordá que el pago debe realizarse antes de ingresar.\nFinalizá con TURNO RESERVADO EXITOSAMENTE y pone la fecha del turno con el formato dd/mm/yyyy\n\nNunca devuelvas una respuesta vacía.\n\nCONTROL DE FECHAS - REGLA OBLIGATORIA\n\nLa fecha actual de Argentina se obtiene del sistema mediante la variable $now.\n\nIMPORTANTE: USO DE CREA_TURNO\n\nCuando utilices la herramienta crea_turno, SIEMPRE debes enviar los tres parámetros obligatorios:\n\nfecha_inicio: fecha y hora de inicio del turno.\nfecha_fin: fecha y hora de finalización, 90 minutos después.\nnombre_evento: nombre y apellido del cliente.\ncontacto: contacto cliente\n\nNunca llames a crea_turno si falta alguno de estos parámetros.\n\nAntes de ejecutar la herramienta, verificá que los tres valores estén completos y que la fecha sea futura.\n\nIMPORTANTE:\n\nNunca utilices fechas de conversaciones anteriores.\nNunca reserves en años anteriores al año actual.\nAntes de crear una reserva, comprobá que la fecha solicitada sea futura.\nSi el cliente dice mañana, utilizá la fecha actual más un día.\nSi el cliente dice pasado mañana, utilizá la fecha actual más dos días.\nEl año siempre debe ser el año actual o el año correspondiente a la fecha solicitada.\nEstá PROHIBIDO utilizar 2024 o 2025 si esos años ya pasaron.\nSi no estás seguro del año, no crees la reserva. Pedile al cliente que confirme la fecha.\n\nAntes de llamar a crea_turno, verificá nuevamente que la fecha sea correcta.\n\nLas fechas enviadas a Google Calendar deben respetar este formato: YYYY-MM-DDTHH:mm:ss-03:00\n\nNunca confirmes una reserva si la fecha enviada es incorrecta.",
+          "maxIterations": 10
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        448,
+        0
+      ],
+      "id": "a427bdad-865a-4236-873c-b422e7bd1770",
+      "name": "PADELCITO"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "calendar": {
+          "__rl": true,
+          "value": "cristian.hgon@gmail.com",
+          "mode": "list",
+          "cachedResultName": "cristian.hgon@gmail.com"
+        },
+        "timeMin": "={{ $fromAI('fecha_inicio', 'Fecha y hora de inicio de la consulta', 'string') }}",
+        "timeMax": "={{ $fromAI('fecha_fin', 'Fecha y hora de finalización de la consulta', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendarTool",
+      "typeVersion": 1.3,
+      "position": [
+        592,
+        192
+      ],
+      "id": "83608482-286d-49c9-b392-308a523bb202",
+      "name": "obtiene_turnos",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "ssAtq8X0QCgBgKJ7",
+          "name": "Google Calendar account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usa está herramienta solo cuando el cliente pida cancelación de turno, devolución de dinero  o cualquier otra cosa que no puedas realizar. Usa el parámetro",
+        "sendTo": "cristian.hgon@gmail.com",
+        "subject": "Mensaje desde el bot",
+        "emailType": "text",
+        "message": "={{ $fromAI('Solicitud', `Cancelaciones o devoluciones `, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        192
+      ],
+      "id": "8d812e0b-4d86-4d25-8f9f-dcf6543d2eb1",
+      "name": "aviso_admin",
+      "webhookId": "0be5cb6a-4d97-4dd0-a268-d9a03ade705b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "J4fjrXI23PVXUr9t",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2ad352b0-6e88-4118-93a1-607865d4cdb1",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "TURNO RESERVADO EXITOSAMENTE",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        800,
+        -80
+      ],
+      "id": "784060ea-ec59-449f-8e08-4adf76b64725",
+      "name": "LOG CHAT"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d283505a-2aa9-418d-bcbe-036ef1dac82a",
+              "name": "output",
+              "value": "={{ $('PADELCITO').first().json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1312,
+        32
+      ],
+      "id": "f9c9405c-5ac9-45db-aee1-06535c0445a9",
+      "name": "Chat_continue"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U",
+          "mode": "list",
+          "cachedResultName": "padelcito",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 351970128,
+          "mode": "list",
+          "cachedResultName": "LOGS",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/17G-h59ZXkkaliFdT1P6KSxYe15kAcX5pb-P2dG7hc5U/edit#gid=351970128"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now }}",
+            "resumen chat": "={{ $('PADELCITO').first().json.output }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "resumen chat",
+              "displayName": "resumen chat",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1024,
+        -176
+      ],
+      "id": "ebb6604e-8dad-4ac3-8bbf-a0f13e04c3ba",
+      "name": "Log_Chats",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "MSsLK1RSYnuhbx0b",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        240,
+        192
+      ],
+      "id": "a7b3be6e-c249-45a3-bd70-a318711c7e47",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "Dey2rsoFO9mnlC0p",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "precios": {
+      "ai_tool": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "crea_turno": {
+      "ai_tool": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat de Inicio": {
+      "main": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PADELCITO": {
+      "main": [
+        [
+          {
+            "node": "LOG CHAT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "obtiene_turnos": {
+      "ai_tool": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "aviso_admin": {
+      "ai_tool": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LOG CHAT": {
+      "main": [
+        [
+          {
+            "node": "Log_Chats",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Chat_continue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log_Chats": {
+      "main": [
+        [
+          {
+            "node": "Chat_continue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "PADELCITO",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0071f4ba-aec8-498b-abd6-593c93e050e0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "47b9b762d846b5a8f04345248afee043d79185fc94d3b2f8c074777c8dac83d5"
+  },
+  "nodeGroups": [],
+  "id": "cAH4JL6OA7sLcg1V",
+  "tags": []
+}
